@@ -830,4 +830,7 @@ test('docs: only a confirmed P0/P1 blocks, and the loop stops on novelty and on 
   assert.match(agents, /nothing NEW/);
   assert.match(agents, /two consecutive rounds/);
   assert.doesNotMatch(agents, /third time|until the review reports none/);
+  assert.match(agents, /newly reachable/);
+  // bin/pr merges right after an approval: P2/P3 are triaged first, from a plain bin/review of the same commit.
+  assert.match(agents, /run `bin\/review` before `bin\/pr`/);
 });

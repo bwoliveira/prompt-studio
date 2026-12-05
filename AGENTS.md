@@ -37,8 +37,10 @@ review. Hermes agents follow the skill `pr-review-autopilot`.
    other error of the helper means a wrong call: fix it and fire again. It triages the findings (below) and
    records in the PR description what `/review` found and what was done.
 2. **Local Codex review (`bin/review`).** It runs by itself inside `bin/pr` with the Codex CLI; P0 or P1 block the
-   push. P2 and P3 are printed in the log and in the PR body and go through the same triage. A push blocked only by
-   below-the-bar findings: list them with their harm sentences and ask Bruno.
+   push. P2 and P3 are printed in the log and in the PR body and go through the same triage. `bin/pr` pushes and
+   merges right after an approval, so run `bin/review` before `bin/pr` and triage the P2 and P3 it lists; `bin/pr`
+   then reuses the approval of the same commit. A push blocked only by below-the-bar findings: list them with their
+   harm sentences and ask Bruno.
 
 **The agent keeps the Codex review going until the stop rule below.** Once the `/review` fixes are committed, it starts
 `bin/pr` in the background with its output in a log file and a loop every five minutes
@@ -60,7 +62,8 @@ the agent decides.
   data exposure or an irreversible external effect is not downgraded for rarity; if its fix is outside the scope,
   stop and ask Bruno.
 - **Stop on novelty:** stop the fix loop when nothing NEW is a confirmed P0/P1 (a repeated, re-anchored or
-  pre-existing finding is not new). Checking a fix is not a new round, and a review with no findings is not the goal.
+  pre-existing finding is not new; harm the diff makes newly reachable is new, even on unchanged lines). Checking a fix
+  is not a new round, and a review with no findings is not the goal.
 - **Same area twice:** when the same area or mechanism draws a confirmed P0/P1 in two consecutive rounds, do not write
   a third patch: cut the part, simplify it once, or ask Bruno with a recommendation.
 - **Record:** one table per round in the PR description (finding, area, harm sentence, new/repeated/pre-existing,
