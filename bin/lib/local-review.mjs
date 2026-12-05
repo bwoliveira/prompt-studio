@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Local Codex review before the push (bin/review): runs the Codex CLI over the branch diff against the repository's
-// base branch and blocks on P0, P1 or P2. Ported from the Compass project's bin/review; see AGENTS.md ("Pull requests").
+// base branch and blocks on P0 or P1; P2 and P3 are listed for the agent's triage. Ported from the Compass project's
+// bin/review; see AGENTS.md ("Pull requests").
 //
 // Base branch: BASE_BRANCH, else origin's default branch, else main (`--print-base` prints it). Codex run limit:
 // CODEX_TIMEOUT_SECONDS (default 900); a timeout or any failure never approves. `--summary-file <path>` writes the
@@ -12,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const SEVERITIES = ['P0', 'P1', 'P2', 'P3'];
-export const BLOCKING = new Set(['P0', 'P1', 'P2']);
+export const BLOCKING = new Set(['P0', 'P1']);
 
 export function decide(findings) {
   const counts = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
@@ -48,7 +49,7 @@ export function formatSummary({ head, base, findings, counts, blocking }) {
   const lines = [
     '## Local Codex review',
     '',
-    `Commit \`${head.slice(0, 7)}\` against \`${base.slice(0, 7)}\`: ${blocking ? '**blocked** (P0, P1 or P2 found)' : '**approved** (no P0, P1 or P2)'}.`,
+    `Commit \`${head.slice(0, 7)}\` against \`${base.slice(0, 7)}\`: ${blocking ? '**blocked** (P0 or P1 found)' : '**approved** (no P0 or P1)'}.`,
     `Result: P0 ${counts.P0}, P1 ${counts.P1}, P2 ${counts.P2}, P3 ${counts.P3}.`,
   ];
   if (findings.length) lines.push('');
@@ -199,7 +200,7 @@ async function main() {
     console.log(`Commit ${head.slice(0, 7)} was already reviewed locally with no blocking finding.`);
     const kept = readFileSync(mark, 'utf8');
     summarize(kept.startsWith('## Local Codex review') ? kept
-      : `## Local Codex review\n\nCommit \`${head.slice(0, 7)}\` was already reviewed locally: **approved** (no P0, P1 or P2).\n`);
+      : `## Local Codex review\n\nCommit \`${head.slice(0, 7)}\` was already reviewed locally: **approved** (no P0 or P1).\n`);
     return 0;
   }
   // Review redone: the old approval stops counting before the new result is known.
@@ -267,7 +268,7 @@ async function main() {
     const summary = formatSummary({ head, base, findings, counts, blocking });
     summarize(summary);
     if (blocking) {
-      console.log('Fix the P0, P1 and P2 findings before the push. For an unfounded finding, ask the maintainer; bin/pr --skip-review only with their authorization.');
+      console.log('P0 or P1 blocks the push: fix the confirmed ones (AGENTS.md, "Review triage"). For an unfounded or below-the-bar finding, ask the maintainer; bin/pr --skip-review only with their authorization.');
       return 1;
     }
     mkdirSync(marksDir, { recursive: true });
