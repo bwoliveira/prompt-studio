@@ -85,7 +85,7 @@ starts with a failing test, and the commit message names it (`Failing first: <te
 user-visible change gets a line in `CHANGELOG.md` under `## Unreleased`; versions are bumped only when a release is cut (next section).
 
 Both reviews run locally, before the first `bin/pr` of a branch: the Hermes `/review`, then the Codex review
-(`bin/review`, run by `bin/pr` with the Codex CLI). With no P0, P1 or P2, `bin/pr` pushes, opens the pull request and
+(`bin/review`, run by `bin/pr` with the Codex CLI). With no P0 or P1, `bin/pr` pushes, opens the pull request and
 merges it once CI is green. The scripts read the base branch from the repository (`BASE_BRANCH` overrides it), put the
 review verdict into the pull request body and stop a Codex run after `CODEX_TIMEOUT_SECONDS` (default 900; a timeout
 never approves). Their tests: `node --test bin/lib/local-review.test.mjs`.

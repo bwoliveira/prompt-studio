@@ -149,5 +149,6 @@ The same as `AGENTS.md`; read it first.
   first (`Failing first: <test file> "<test name>"`). UI tests never compare jsdom nodes with `assert.equal`/`deepEqual`.
 - Every user-visible change gets a line in `CHANGELOG.md` under `## Unreleased`; versions are bumped only when a release is cut.
 - One subject per branch (`<type>/<subject>`). Before the first `bin/pr` of a branch, two reviews, in this order: the Hermes
-  `/review`, then the local Codex review that `bin/pr` runs. P0, P1 and P2 findings are fixed, with a test, until none is left.
+  `/review`, then the local Codex review that `bin/pr` runs. Only a confirmed P0/P1 is fixed, with a test; the loop stops
+  when nothing new is P0/P1 (`AGENTS.md`, "Review triage").
 - The plugin sends no sampling parameters to the model (`docs/adr/0001-no-sampling-parameters.md`).

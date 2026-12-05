@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pushes the current branch, opens its pull request and merges it (squash). Before the push it runs the local Codex
-# review (bin/review): P0, P1 or P2 block it, and its verdict goes into the pull request body. There is no CI review
+# review (bin/review): P0 or P1 block it, and its verdict goes into the pull request body. There is no CI review
 # on GitHub here; the Hermes /review comes first (AGENTS.md).
 # Usage: bin/pr [--skip-review] ["title"]   (--skip-review only with the maintainer's authorization; default title:
 # last commit). The base branch is the repository's default branch; BASE_BRANCH overrides it.

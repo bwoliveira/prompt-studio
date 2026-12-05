@@ -15,9 +15,10 @@ const finding = (severity, extra = {}) => ({
   severity, title: `finding ${severity}`, path: 'dashboard/x.py', line: 3, explanation: 'because', ...extra,
 });
 
-test('P0, P1 and P2 block; P3 is only shown', () => {
-  for (const s of ['P0', 'P1', 'P2']) assert.equal(decide([finding(s)]).blocking, true, s);
-  assert.equal(decide([finding('P3')]).blocking, false);
+test('only P0 and P1 block; P2 and P3 are only shown', () => {
+  for (const s of ['P0', 'P1']) assert.equal(decide([finding(s)]).blocking, true, s);
+  for (const s of ['P2', 'P3']) assert.equal(decide([finding(s)]).blocking, false, s);
+  assert.equal(decide([finding('P2'), finding('P1')]).blocking, true);
   assert.equal(decide([]).blocking, false);
   assert.deepEqual(decide([finding('P3'), finding('P1'), finding('P2')]).counts, { P0: 0, P1: 1, P2: 1, P3: 1 });
 });
@@ -50,6 +51,9 @@ test('the summary for the pull request body carries the verdict, the counts and 
   const clean = formatSummary({ ...base, findings: [], ...decide([]) });
   assert.match(clean, /\*\*approved\*\*/);
   assert.doesNotMatch(clean, /^- \[/m);
+  const p2 = [finding('P2', { title: 'narrow' })];
+  const approvedWithP2 = formatSummary({ ...base, findings: p2, ...decide(p2) });
+  assert.match(approvedWithP2, /\*\*approved\*\* \(no P0 or P1\)[\s\S]*\[P2\] narrow/);
 });
 
 test('the Codex timeout comes from CODEX_TIMEOUT_SECONDS, with a safe default', () => {
@@ -134,11 +138,18 @@ function run(repo, env, args = ['--base', 'main', '--no-fetch']) {
   return { ...r, calls: lines(log), seen: lines(log + '.cwd') };
 }
 
-test('entry: a P2 finding blocks (exit 1) and lists the finding', () => {
+test('entry: a P2 finding alone does not block (exit 0) but is listed for triage', () => {
   const repo = makeRepo();
   const r = run(repo, { FAKE_OUTPUT: JSON.stringify({ findings: [finding('P2', { title: 'README out of date' })] }) });
-  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /\[P2\] README out of date/);
+});
+
+test('entry: a P1 finding blocks (exit 1) and lists the finding', () => {
+  const repo = makeRepo();
+  const r = run(repo, { FAKE_OUTPUT: JSON.stringify({ findings: [finding('P1', { title: 'broken contract' })] }) });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stdout, /\[P1\] broken contract/);
   assert.equal(r.calls.length, 1);
   const args = r.calls[0];
   assert.equal(args[0], 'exec');
@@ -355,9 +366,9 @@ test('entry: --summary-file gets the verdict (blocked, approved and approved-aga
   const repo = makeRepo();
   const file = join(repo, 'summary.md');
   const args = ['--base', 'main', '--no-fetch', '--summary-file', file];
-  const blocked = run(repo, { FAKE_OUTPUT: JSON.stringify({ findings: [finding('P2', { title: 'stale README' })] }) }, args);
+  const blocked = run(repo, { FAKE_OUTPUT: JSON.stringify({ findings: [finding('P1', { title: 'stale README' })] }) }, args);
   assert.equal(blocked.status, 1);
-  assert.match(readFileSync(file, 'utf8'), /blocked[\s\S]*\[P2\] stale README/);
+  assert.match(readFileSync(file, 'utf8'), /blocked[\s\S]*\[P1\] stale README/);
   rmSync(file);
   const ok = run(repo, { FAKE_OUTPUT: JSON.stringify({ findings: [finding('P3', { title: 'nit' })] }) }, args);
   assert.equal(ok.status, 0, ok.stderr);
@@ -807,4 +818,16 @@ test('bin/pr does not merge while a job is still running past the deadline, even
   assert.match(r.stderr, /still pending/i, r.stderr);
   assert.match(r.stderr, /Python tests/, r.stderr);
   assert.doesNotMatch(r.log, /^pr merge/m);
+});
+
+test('docs: only a confirmed P0/P1 blocks, and the loop stops on novelty and on a repeated area', () => {
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const p of ['AGENTS.md', 'CONTRIBUTING.md', 'docs/DESKTOP-DEV.md', 'bin/pr', 'bin/review', 'bin/lib/local-review.mjs', 'bin/lib/review-prompt.md']) {
+    assert.doesNotMatch(read(p), /P0, P1 or P2|P0, P1 and P2/, p);
+  }
+  const agents = read('AGENTS.md');
+  assert.match(agents, /harm sentence/);
+  assert.match(agents, /nothing NEW/);
+  assert.match(agents, /two consecutive rounds/);
+  assert.doesNotMatch(agents, /third time|until the review reports none/);
 });
