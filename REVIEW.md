@@ -6,8 +6,8 @@ OpenCodeReview reviews every pull request of Prompt Studio, and every review rea
 
 Report, as the highest severity, a change that:
 
-- lets an API key, token, provider credential or provider error text reach a log, an HTTP response, the browser or the repository;
-- reads more of the session than the context model is allowed (the last eight user and assistant turns, with tool output and reasoning left out and secrets masked), reads it in a new session, with the AI off or with that Settings option off, or puts the session summary into the final prompt;
+- lets an API key, token or provider credential reach a log, an HTTP response, the browser or the repository, or lets provider error text or the session transcript reach an HTTP response or the browser (`docs/CONTRACT.md` allows only server-side exception logs);
+- reads more of the session than `docs/CONTRACT.md` (`POST /context`) allows (the last eight active user and assistant turns plus the compaction summary, with tool output and reasoning left out and secrets masked), reads it in a new session, with the AI off or with that Settings option off, or puts the session summary into the final prompt;
 - serves one session's or profile's data to another;
 - sends a message on the user's behalf, other than through **Send now**;
 - loses or overwrites the user's draft: the Studio must return it untouched when it closes without generating;
@@ -17,14 +17,14 @@ Report, as the highest severity, a change that:
 ## Plugin contract
 
 - The plugin sends no sampling parameters (`temperature`, `top_p`) to the model (`docs/adr/0001-no-sampling-parameters.md`). Report any.
-- The Desktop half imports only `@hermes/plugin-sdk` and `react`, reads and writes the message field only through `host.composer` (`docs/adr/0003-host-composer-only.md`), and reads no internal stores and changes nothing in the app's DOM. Report a break of that.
+- The Desktop half imports only `@hermes/plugin-sdk`, `react` and `react/jsx-runtime`, reads and writes the message field only through `host.composer` (`docs/adr/0003-host-composer-only.md`), and reads no internal stores and changes nothing in the app's DOM. Report a break of that.
 - Report a change to `dashboard/` that breaks a route, field or error code `desktop/` relies on, or that contradicts `docs/CONTRACT.md`.
 - Report an edit to the installed Hermes code, an official Hermes skill or plugin, or code that updates the plugin by itself.
 - Report a model call that no longer goes through Hermes' auxiliary client and the `prompt_studio` task.
 
 ## Prompts
 
-- The baseline prompt must come out with the AI off, slow or unavailable. Report a change that makes the Studio wait on the AI to give the user a prompt.
+- The baseline prompt must come out with the AI off, slow or unavailable: the Desktop waits for the AI only up to the deadlines in `docs/CONTRACT.md`, then uses the baseline. Report a change that removes that fallback or waits longer.
 - Each rule line of an engine comes from the vendor's documentation, with its quote in `docs/PROMPT-DOCS-REVIEW.md`. Report a new or changed rule line without one.
 - Report a changed prompt snapshot (`tests/desktop/fixtures/prompt-snapshots/`) that the pull request does not explain.
 
