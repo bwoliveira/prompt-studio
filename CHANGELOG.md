@@ -4,6 +4,10 @@ Versions come from the commit subjects. Only 1.6.0 and later have git tags (`v1.
 
 ## Unreleased
 
+- Contributors: OpenCodeReview reviews pull requests, following the new `REVIEW.md`. The local Codex review
+  (`bin/review`) is gone, and `bin/pr` no longer merges: it pushes, opens the pull request ready for review, waits for CI
+  and stops. The merge waits for the review's result, the triage and the maintainer's OK.
+
 ## 1.10.0
 
 ### Claude Fable 5.2

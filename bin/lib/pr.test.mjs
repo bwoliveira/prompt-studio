@@ -316,3 +316,21 @@ test('docs: only a confirmed P0/P1 blocks, and the loop stops on novelty and on 
   assert.doesNotMatch(agents, /third time|until the review reports none/);
   assert.match(agents, /newly reachable/);
 });
+
+const REVIEW_DOCS = ['README.md', 'CONTRIBUTING.md', 'CONTEXT.md', 'docs/DESKTOP-DEV.md', 'docs/REGRESSION-TESTS.md', 'REVIEW.md',
+  'package.json', '.github/workflows/ci.yml', 'bin/pr'];
+
+test('docs: no contributor doc points at the removed local Codex review or at bin/pr merging', () => {
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const p of REVIEW_DOCS) {
+    const text = read(p).replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /bin\/review|local-review|review-prompt\.md|review-schema\.json|--skip-review|CODEX_TIMEOUT_SECONDS|Codex review/, p);
+    assert.doesNotMatch(text, /bin\/pr (pushes, opens the pull request and merges|merges)/, p);
+  }
+});
+
+test('docs: REVIEW.md tells OpenCodeReview the severities and the harms of this repository', () => {
+  const review = readFileSync(new URL('../../REVIEW.md', import.meta.url), 'utf8');
+  for (const level of ['**high**', '**medium**', '**low**']) assert.ok(review.includes(level), level);
+  for (const harm of ['desktop/plugin.js', 'temperature', 'host.composer', 'never `low`']) assert.ok(review.includes(harm), harm);
+});

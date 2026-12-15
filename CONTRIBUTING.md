@@ -32,7 +32,7 @@ cases are also discovered by the normal suites below.
 ```bash
 npm ci                            # once: the pinned dev dependencies (package.json, package-lock.json)
 npm test                          # UI and engine tests; fails, never skips, when a dependency is missing
-npm run test:bin                  # tests of bin/review and bin/pr (bin/lib/local-review.test.mjs)
+npm run test:bin                  # tests of bin/pr (bin/lib/*.test.mjs)
 uvx --with-requirements requirements-dev.txt pytest -q tests
 hermes plugins validate .
 python3 scripts/docs_sources.py check --docs-dir <snapshot dir>   # every doc quote in PROMPT-DOCS-REVIEW.md
@@ -70,9 +70,9 @@ python3 scripts/docs_sources.py check --docs-dir <snapshot dir>   # every doc qu
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `node scripts/build.mjs --check`,
 `npm test`, `npm run test:bin`, the Python tests and gitleaks over the commits of the pull request (or the commits of a
-push to `main`), not the whole history. `bin/pr` reads the check runs of the commit it reviewed and merges only when all
+push to `main`), not the whole history. `bin/pr` reads the check runs of the commit it pushed and succeeds only when all
 three jobs (`Build check and Node tests`, `Python tests`, `gitleaks`) ended in success: it waits while one is running
-(up to `CHECKS_TIMEOUT_SECONDS`, default 1200) or missing (`CHECKS_REGISTER_SECONDS`, default 180) and refuses on a
+(up to `CHECKS_TIMEOUT_SECONDS`, default 1200) or missing (`CHECKS_REGISTER_SECONDS`, default 180) and fails on a
 failed, cancelled, skipped or neutral one (`gh pr checks` is not used: it exits 0 for cancelled or skipped checks and for
 a partial set of jobs). Gitleaks runs as the pinned binary over that commit range, merges included, because
 gitleaks-action would skip commits past the first 30 and merged side branches. `.gitleaksignore` lists the only accepted findings, fake secrets in the
@@ -84,11 +84,11 @@ redaction tests of one early commit; later test fixtures are marked inline with 
 starts with a failing test, and the commit message names it (`Failing first: <test file> "<test name>"`). Every
 user-visible change gets a line in `CHANGELOG.md` under `## Unreleased`; versions are bumped only when a release is cut (next section).
 
-Both reviews run locally, before the first `bin/pr` of a branch: the Hermes `/review`, then the Codex review
-(`bin/review`, run by `bin/pr` with the Codex CLI). With no P0 or P1, `bin/pr` pushes, opens the pull request and
-merges it once CI is green. The scripts read the base branch from the repository (`BASE_BRANCH` overrides it), put the
-review verdict into the pull request body and stop a Codex run after `CODEX_TIMEOUT_SECONDS` (default 900; a timeout
-never approves). Their tests: `node --test bin/lib/local-review.test.mjs`.
+`bin/pr` pushes the branch, opens its pull request ready for review (or reuses the open one) and waits for CI on the
+pushed commit; it never merges. OpenCodeReview reviews the pull request and every later push, following
+[REVIEW.md](REVIEW.md); the merge waits for its result on the current head, the triage and the maintainer's OK
+(`AGENTS.md`, "Review"). `bin/pr` reads the base branch from the repository (`BASE_BRANCH` overrides it). Its tests:
+`npm run test:bin`.
 
 ## Cutting a release
 
@@ -134,9 +134,10 @@ docs/                      contract, developer notes, ADRs (adr/), remote instal
 scripts/                   build, install validation, doc-quote check, SDK export lister, push-desktop.sh (remote install)
 tests/                     Python tests and tests/desktop/ Node tests
 install.sh                 installer for a Hermes home or profile
-bin/                       pr and review: local Codex review before each pull request
+bin/                       pr: push, open the pull request and wait for CI
 .github/workflows/ci.yml   CI: build check, Node and Python tests, gitleaks
 package.json, requirements-dev.txt   pinned dev dependencies (Node, Python)
 AGENTS.md                  rules for coding agents, including the review flow
+REVIEW.md                  what OpenCodeReview reports on a pull request and how it rates it
 CONTEXT.md                 glossary of the project's vocabulary
 ```
