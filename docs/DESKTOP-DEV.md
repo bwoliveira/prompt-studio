@@ -148,7 +148,6 @@ The same as `AGENTS.md`; read it first.
 - New behavior comes with tests, and each fix starts with a failing test: the commit message names the test that failed
   first (`Failing first: <test file> "<test name>"`). UI tests never compare jsdom nodes with `assert.equal`/`deepEqual`.
 - Every user-visible change gets a line in `CHANGELOG.md` under `## Unreleased`; versions are bumped only when a release is cut.
-- One subject per branch (`<type>/<subject>`). Before the first `bin/pr` of a branch, two reviews, in this order: the Hermes
-  `/review`, then the local Codex review that `bin/pr` runs. Only a confirmed P0/P1 is fixed, with a test; the loop stops
-  when nothing new is P0/P1 (`AGENTS.md`, "Review triage").
+- One subject per branch (`<type>/<subject>`). OpenCodeReview reviews each pull request that `bin/pr` opens. Only a
+  confirmed P0/P1 is fixed, with a test; the loop stops when nothing new is P0/P1 (`AGENTS.md`, "Review").
 - The plugin sends no sampling parameters to the model (`docs/adr/0001-no-sampling-parameters.md`).

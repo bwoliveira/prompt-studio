@@ -10,7 +10,7 @@
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
     "test": "PROMPT_STUDIO_REQUIRE_DEPS=1 NODE_OPTIONS=--max-old-space-size=1400 node --test tests/desktop/*.test.mjs",
-    "test:bin": "node --test bin/lib/local-review.test.mjs"
+    "test:bin": "node --test bin/lib/*.test.mjs"
   },
   "devDependencies": {
     "@nanostores/react": "1.1.0",
