@@ -317,7 +317,7 @@ test('docs: only a confirmed P0/P1 blocks, and the loop stops on novelty and on 
   assert.match(agents, /newly reachable/);
 });
 
-const REVIEW_DOCS = ['README.md', 'CONTRIBUTING.md', 'CONTEXT.md', 'docs/DESKTOP-DEV.md', 'docs/REGRESSION-TESTS.md', 'REVIEW.md',
+const REVIEW_DOCS = ['AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'CONTEXT.md', 'docs/DESKTOP-DEV.md', 'docs/REGRESSION-TESTS.md', 'REVIEW.md',
   'package.json', '.github/workflows/ci.yml', 'bin/pr'];
 
 test('docs: no contributor doc points at the removed local Codex review or at bin/pr merging', () => {
@@ -333,4 +333,14 @@ test('docs: REVIEW.md tells OpenCodeReview the severities and the harms of this 
   const review = readFileSync(new URL('../../REVIEW.md', import.meta.url), 'utf8');
   for (const level of ['**high**', '**medium**', '**low**']) assert.ok(review.includes(level), level);
   for (const harm of ['desktop/plugin.js', 'temperature', 'host.composer', 'never `low`']) assert.ok(review.includes(harm), harm);
+});
+
+test('docs: AGENTS.md sends the review to the two code-review axes and OpenCodeReview, and the merge to the maintainer', () => {
+  const agents = readFileSync(new URL('../../AGENTS.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.match(agents, /\[REVIEW\.md\]\(REVIEW\.md\)/);
+  assert.match(agents, /`mattpocock:code-review`/);
+  assert.match(agents, /Open PRs ready for review, not as drafts/);
+  assert.match(agents, /It never merges/);
+  assert.match(agents, /gh pr merge <n> --squash --match-head-commit <reviewed-sha>/);
+  assert.doesNotMatch(agents, /pr-review-autopilot|hermes-loop|hermes-review/);
 });
