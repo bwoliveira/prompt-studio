@@ -9,7 +9,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 [[ "${1:-}" != -* ]] || { echo "Unknown option: $1 (bin/pr takes only an optional title)." >&2; exit 1; }
 
-BASE="$(node bin/lib/local-review.mjs --print-base)"
+BASE="$(node bin/lib/base-branch.mjs --print-base)"
 BRANCH="$(git branch --show-current)"
 [[ "$BRANCH" != "$BASE" ]] || { echo "Create a branch: git switch -c <type>/<subject>" >&2; exit 1; }
 [[ -z "$(git status --porcelain)" ]] || { echo "There are uncommitted changes." >&2; exit 1; }

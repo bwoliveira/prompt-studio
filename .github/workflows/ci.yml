@@ -1,5 +1,4 @@
-# Checks of every pull request and every push to main. bin/pr waits for them before it merges.
-# The Codex review is not here: it runs locally (AGENTS.md).
+# Checks of every pull request and every push to main. bin/pr waits for them after it opens the pull request.
 name: CI
 
 on:
@@ -32,7 +31,7 @@ jobs:
         run: node scripts/build.mjs --check
       - name: UI and engine tests (fail, never skip, when a dependency is missing)
         run: npm test
-      - name: Review-script tests
+      - name: bin/pr tests
         run: npm run test:bin
 
   python:

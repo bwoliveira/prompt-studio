@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PR_SCRIPT = new URL('../pr', import.meta.url);
-const BASE_SCRIPT = new URL('./local-review.mjs', import.meta.url);
+const BASE_SCRIPT = new URL('./base-branch.mjs', import.meta.url);
 
 function git(cwd, ...args) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -37,7 +37,7 @@ function prRepo(baseBranch = 'main', extraBranch = null) {
   git(dir, 'config', 'user.name', 't');
   mkdirSync(join(dir, 'bin', 'lib'), { recursive: true });
   writeFileSync(join(dir, 'bin', 'pr'), readFileSync(PR_SCRIPT));
-  writeFileSync(join(dir, 'bin', 'lib', 'local-review.mjs'), readFileSync(BASE_SCRIPT));
+  writeFileSync(join(dir, 'bin', 'lib', 'base-branch.mjs'), readFileSync(BASE_SCRIPT));
   writeFileSync(join(dir, 'bin', 'review'), '#!/bin/sh\necho "$*" >> "$FAKE_REVIEW_LOG"\nexit 0\n');
   chmodSync(join(dir, 'bin', 'pr'), 0o755);
   chmodSync(join(dir, 'bin', 'review'), 0o755);
@@ -204,6 +204,19 @@ test('bin/pr: BASE_BRANCH is fetched into origin/<base> in a single-branch clone
   assert.match(r.body, /^- change$/m, 'the commit list against origin/release');
 });
 
+// Since git 2.48 a plain `git fetch` also creates refs/remotes/origin/HEAD (a symbolic ref to origin/<default>), as a clone
+// does. `git update-ref -d` follows a symbolic ref and deletes its target, so the helper must not do that.
+test('singleBranch keeps origin/<only> when origin/HEAD exists, whatever the git version, and drops the other branches', () => {
+  const { dir, origin } = prRepo('main', 'release');
+  git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  singleBranch(dir, 'main');
+  const refs = git(dir, 'for-each-ref', '--format=%(refname)', 'refs/remotes/origin/').split('\n');
+  assert.ok(refs.includes('refs/remotes/origin/main'), refs.join(','));
+  assert.ok(!refs.includes('refs/remotes/origin/release'), refs.join(','));
+  assert.equal(git(dir, 'rev-parse', 'origin/main'), git(dir, 'rev-parse', 'main'));
+  for (const d of [dir, origin]) rmSync(d, { recursive: true, force: true });
+});
+
 test('bin/pr refuses to run on the base branch itself', () => {
   const repo = prRepo('trunk');
   git(repo.dir, 'switch', '-q', 'trunk');
@@ -287,4 +300,19 @@ test('bin/pr fails while a job is still running past the deadline, even when the
   assert.notEqual(r.status, 0, r.stdout);
   assert.match(r.stderr, /still pending/i, r.stderr);
   assert.match(r.stderr, /Python tests/, r.stderr);
+});
+
+// ---- Review rules in the docs ----
+
+test('docs: only a confirmed P0/P1 blocks, and the loop stops on novelty and on a repeated area', () => {
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const p of ['AGENTS.md', 'CONTRIBUTING.md', 'docs/DESKTOP-DEV.md', 'bin/pr']) {
+    assert.doesNotMatch(read(p), /P0, P1 or P2|P0, P1 and P2/, p);
+  }
+  const agents = read('AGENTS.md');
+  assert.match(agents, /harm sentence/);
+  assert.match(agents, /nothing NEW/);
+  assert.match(agents, /two consecutive rounds/);
+  assert.doesNotMatch(agents, /third time|until the review reports none/);
+  assert.match(agents, /newly reachable/);
 });
