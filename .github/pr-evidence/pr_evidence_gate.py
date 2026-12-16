@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-# pr-evidence gate VERSION: 0.1.0
+# pr-evidence gate VERSION: 0.1.1
+# ruff: noqa
+# fmt: off
 """pr-evidence core: everything the CI gate needs, Python stdlib only.
 
 This module is also shipped, byte for byte, as gate/pr_evidence_gate.py and copied into
 other repositories as .github/pr-evidence/pr_evidence_gate.py. Edit it only here, in
-src/pr_evidence/core.py, then run scripts/build-gate.py.
+src/pr_evidence/core.py, then run scripts/build-gate.py. The two comments above the
+docstring keep a target repository's linter and formatter off this vendored copy.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import NoReturn
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 EFFECTS = (
     "visual", "flow", "bugfix", "api", "data", "performance", "security", "infra",
