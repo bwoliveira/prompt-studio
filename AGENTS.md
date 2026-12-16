@@ -107,3 +107,6 @@ skill `review-policy`: findings are claims; the reviewer's label is part of the 
   that head covering every changed file, the triage recorded, and no open P0/P1 or product decision. Squash-merge
   pinned to the reviewed head: `gh pr merge <n> --squash --match-head-commit <reviewed-sha>`. If the head moves, wait
   for its review and checks. Do not use `--delete-branch`.
+
+## PR evidence
+Every PR carries GitHub PR artifacts for its current head, as `.github/evidence.yml` and the Hermes skill `gh-pr-artifact-local` define: always an `evidence-summary`, plus the before/after proof each changed effect requires. Publish them pinned to the tested head (`--commit <sha>`) as soon as the PR exists and again after every push. The `pr-evidence` check fails when a required artifact for the head is missing; do not merge while it fails.
