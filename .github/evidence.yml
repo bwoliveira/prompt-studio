@@ -1,0 +1,97 @@
+# pr-evidence configuration for this repository (the pr-evidence gate v0.1.0); edit it here.
+version: 1
+creators: [bwoliveira, "github-actions[bot]"]
+effects:
+  agent:
+    paths:
+      - plugin.yaml
+      - /__init__.py         # the plugin entry point; tests/__init__.py is not agent
+      - "*_*/**"            # the plugin package, e.g. opencodereview_watch/, swarm_board/
+      - "tools/**"
+      - "hooks/**"
+      - "skills/**"
+      - "prompts/**"
+      - REVIEW.md
+      - "dashboard/**"        # the Python backend: model calls, /suggest and /compose prompts (no UI here)
+      - "desktop/src/engine-*.js"       # the prompt engines: they write the prompt the target model receives
+      - desktop/src/detection-core.js   # draft detection shared by the engines
+      - desktop/src/studio-core.js      # builds the brief the engines turn into the prompt; passes field guides on
+      - desktop/src/i18n-core.js        # the AI field guidance text that reaches the model input
+      - desktop/src/ui-suggestions.js   # sends that field guidance to dashboard/suggest_engine.py
+      - ".agents/**"
+      - ".claude/**"
+      - ".codex/**"
+      - "!**/tests/**"
+      - "!test_*.py"
+      - "!*_test.py"
+      - "!conftest.py"
+  visual:
+    paths:
+      - "desktop/**"
+      - "!desktop/src/engine-*.js"
+      - "!desktop/src/detection-core.js"
+      - "!desktop/plugin.js"          # generated from desktop/src by scripts/build.mjs (see tests below)
+      - "!desktop/studio-core.mjs"
+      - "!**/tests/**"
+      - "!test_*.py"
+      - "!*_test.py"
+      - "!conftest.py"
+  infra:
+    paths:
+      - ".github/**"
+      - ".githooks/**"
+      - "scripts/**"
+      - "bin/**"            # bin/pr and its helpers
+      - install.sh
+      - .gitleaksignore
+      - "release/**"
+      - Makefile
+      - "Dockerfile*"
+      - "!**/tests/**"
+      - "!test_*.py"
+      - "!*_test.py"
+      - "!conftest.py"
+      - "!*.test.mjs"
+  deps:
+    paths:
+      - pyproject.toml
+      - uv.lock
+      - poetry.lock
+      - "requirements*.txt"
+      - "requirements*.in"
+      - package.json
+      - package-lock.json
+      - "!**/tests/**"
+  config:
+    paths:
+      - "*.env.example"
+      - .env.example
+      - "config/**"
+      - "!**/tests/**"
+      - "!test_*.py"
+      - "!*_test.py"
+      - "!conftest.py"
+  docs:
+    paths:
+      - "*.md"
+      - "docs/**"
+      - "LICENSE*"
+      - NOTICE
+      - .gitignore
+      - .gitattributes
+      - .editorconfig
+      - CODEOWNERS
+    only_if_alone: true
+  tests:
+    paths:
+      - "test_*.py"
+      - "*_test.py"
+      - conftest.py
+      - "*.test.mjs"        # node --test files next to the code (bin/lib)
+      - "**/tests/**"
+      - desktop/plugin.js        # generated bundles: CI checks them against desktop/src; their effects come from
+      - desktop/studio-core.mjs  # the source files, so they count only when nothing else changed
+    only_if_alone: true
+title_prefix: {fix: bugfix, perf: performance, refactor: architecture}
+labels: {security: security, breaking: api, bug: bugfix, performance: performance, dependencies: deps, ui: visual}
+architecture: {modules: ["*_*/*"], fallback_files: 20, fallback_modules: 3}
