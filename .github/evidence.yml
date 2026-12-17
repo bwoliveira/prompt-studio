@@ -15,6 +15,9 @@ effects:
       - "dashboard/**"        # the Python backend: model calls, /suggest and /compose prompts (no UI here)
       - "desktop/src/engine-*.js"       # the prompt engines: they write the prompt the target model receives
       - desktop/src/detection-core.js   # draft detection shared by the engines
+      - desktop/src/studio-core.js      # builds the brief the engines turn into the prompt; passes field guides on
+      - desktop/src/i18n-core.js        # the AI field guidance text that reaches the model input
+      - desktop/src/ui-suggestions.js   # sends that field guidance to dashboard/suggest_engine.py
       - ".agents/**"
       - ".claude/**"
       - ".codex/**"
