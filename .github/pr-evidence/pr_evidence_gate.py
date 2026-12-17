@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# pr-evidence gate VERSION: 0.1.2
+# pr-evidence gate VERSION: 0.1.3
 # ruff: noqa
 # fmt: off
 """pr-evidence core: everything the CI gate needs, Python stdlib only.
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import NoReturn
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 EFFECTS = (
     "visual", "flow", "bugfix", "api", "data", "performance", "security", "infra",
@@ -1223,6 +1223,16 @@ def _changes_config(files) -> bool:
     return any(CONFIG_PATH in (f.get("filename"), f.get("previous_filename")) for f in files)
 
 
+def _is_config_only_repair(files) -> bool:
+    """True only when the PR changes .github/evidence.yml and nothing else. A rename or a
+    delete does not produce a replacement config, so it is not a repair."""
+    if len(files) != 1:
+        return False
+    f = files[0]
+    return (f.get("filename") == CONFIG_PATH and not f.get("previous_filename")
+            and f.get("status") != "removed")
+
+
 def _read_config(source, ref: str):
     """The Config at ref, None when the file is absent; ConfigError when it is unreadable or invalid."""
     try:
@@ -1235,14 +1245,14 @@ def _read_config(source, ref: str):
 def _judging_config(source, base: str, head: str, files):
     """The Config that judges the PR: the base copy, so a PR cannot weaken its own gate. The head
     copy is used, with a warning, only when the base has none (the PR that installs the gate) or
-    when the base copy is invalid and this PR changes it (a repair PR). Returns (Config or None,
-    warning or None); raises ConfigError when no copy may judge the PR."""
+    when the base copy is invalid and this PR changes nothing but it (a repair PR). Returns
+    (Config or None, warning or None); raises ConfigError when no copy may judge the PR."""
     try:
         config = _read_config(source, base)
     except ConfigError as exc:
-        if not _changes_config(files):
+        if not _is_config_only_repair(files):
             raise ConfigError(f"{exc.message} (in the base {CONFIG_PATH}; "
-                              f"only a PR that changes {CONFIG_PATH} can repair it)") from None
+                              f"only a PR that changes nothing but {CONFIG_PATH} can repair it)") from None
         try:
             repaired = _read_config(source, head)
         except ConfigError:
