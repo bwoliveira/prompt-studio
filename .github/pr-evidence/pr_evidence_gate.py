@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# pr-evidence gate VERSION: 0.1.1
+# pr-evidence gate VERSION: 0.1.2
 # ruff: noqa
 # fmt: off
 """pr-evidence core: everything the CI gate needs, Python stdlib only.
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import NoReturn
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 EFFECTS = (
     "visual", "flow", "bugfix", "api", "data", "performance", "security", "infra",
@@ -98,6 +98,7 @@ class UsageError(GateError):
 
 class ConfigError(UsageError):
     def __init__(self, message: str):
+        self.message = message
         super().__init__(f"config error: {message}")
 
 
@@ -733,6 +734,10 @@ def parse_config(text: str, loader=None) -> Config:
         for i, p in enumerate(paths):
             if p == "!" or p.startswith("!") and p[1].isspace():
                 raise ConfigError(f"{where}.paths[{i}]: '!' needs a pattern right after it (e.g. \"!*_test.go\")")
+            try:
+                glob_regex(p[1:] if p.startswith("!") else p)
+            except re.error as exc:
+                raise ConfigError(f"{where}.paths[{i}]: not a valid glob {p!r} ({exc})") from None
         if paths and paths[0].startswith("!"):
             raise ConfigError(f"{where}.paths[0]: an exclusion ('!') must follow the patterns it narrows")
         artifacts = _artifact_names(body["artifacts"], f"{where}.artifacts") if "artifacts" in body else None
@@ -754,6 +759,11 @@ def parse_config(text: str, loader=None) -> Config:
         for i, m in enumerate(modules):
             if "**" in m:
                 raise ConfigError(f"architecture.modules[{i}]: '**' is not allowed in a module pattern")
+            try:
+                for seg in m.strip("/").split("/"):
+                    re.compile(_segment_regex(seg), re.S)  # as module_of compiles it
+            except re.error as exc:
+                raise ConfigError(f"architecture.modules[{i}]: not a valid glob {m!r} ({exc})") from None
         arch = Architecture(modules, _positive_int(a.get("fallback_files", 20), "architecture.fallback_files"),
                             _positive_int(a.get("fallback_modules", 3), "architecture.fallback_modules"))
     return Config(creators=creators, base=base, effects=tuple(rules[e] for e in EFFECTS if e in rules),
@@ -1017,6 +1027,12 @@ class SourceHeader:
 _HDR_KIND_RE = re.compile(r"^([A-Z][A-Z0-9-]*) v(\d+)$")
 _HDR_KEY_RE = re.compile(r"^([a-z][a-z0-9-]*):(.*)$")
 _HDR_CLAIM_RE = re.compile(r"^\s+(\d+)\.\s+\[([^\]]*)\]\s*(.*)$")
+_BOM_OR_SPACE_RE = re.compile(r"^(?:\ufeff|\s)+")
+
+
+def normalise_html(body: str) -> str:
+    """Strip a leading UTF-8 BOM and leading whitespace before an HTML prefix or header check."""
+    return _BOM_OR_SPACE_RE.sub("", body, count=1)
 
 
 def _split_claim(rest: str):
@@ -1033,7 +1049,7 @@ def parse_source_header(body) -> SourceHeader | None:
     """Parse the comment block that opens every rendered HTML artifact; None when there is none."""
     if not isinstance(body, str):
         return None
-    lines = body.replace("\r\n", "\n").split("\n")
+    lines = normalise_html(body).replace("\r\n", "\n").split("\n")
     if len(lines) < 3 or lines[0].strip().lower() != "<!doctype html>" or lines[1].strip() != "<!--":
         return None
     try:
@@ -1093,7 +1109,7 @@ def computed_verdict(statuses) -> str:
 
 
 def _is_html(body) -> bool:
-    return isinstance(body, str) and body.lstrip("\ufeff")[:15].lower() == "<!doctype html>"
+    return isinstance(body, str) and normalise_html(body)[:15].lower() == "<!doctype html>"
 
 
 # ---------------------------------------------------------------- data sources
@@ -1203,14 +1219,41 @@ def _field(obj, *keys):
 BOOTSTRAP_WARNING = "bootstrap: no evidence.yml on base, using the PR head's copy"
 
 
-def _config_text(source, base: str, head: str):
-    """evidence.yml from the PR's base sha, so a PR cannot weaken its own gate; from the head only
-    when the base has none (the PR that installs the gate). Returns (text or None, bootstrap?)."""
-    text = source.config(base)
-    if text is not None:
-        return text, False
-    text = source.config(head)
-    return text, text is not None
+def _changes_config(files) -> bool:
+    return any(CONFIG_PATH in (f.get("filename"), f.get("previous_filename")) for f in files)
+
+
+def _read_config(source, ref: str):
+    """The Config at ref, None when the file is absent; ConfigError when it is unreadable or invalid."""
+    try:
+        text = source.config(ref)
+        return None if text is None else parse_config(text)
+    except ValueError as exc:  # bytes that are not UTF-8, or a scalar Python cannot convert
+        raise ConfigError(f"cannot read it ({exc})") from None
+
+
+def _judging_config(source, base: str, head: str, files):
+    """The Config that judges the PR: the base copy, so a PR cannot weaken its own gate. The head
+    copy is used, with a warning, only when the base has none (the PR that installs the gate) or
+    when the base copy is invalid and this PR changes it (a repair PR). Returns (Config or None,
+    warning or None); raises ConfigError when no copy may judge the PR."""
+    try:
+        config = _read_config(source, base)
+    except ConfigError as exc:
+        if not _changes_config(files):
+            raise ConfigError(f"{exc.message} (in the base {CONFIG_PATH}; "
+                              f"only a PR that changes {CONFIG_PATH} can repair it)") from None
+        try:
+            repaired = _read_config(source, head)
+        except ConfigError:
+            repaired = None
+        if repaired is None:
+            raise exc from None
+        return repaired, f"base evidence.yml is invalid ({exc.message}); using the PR head's copy"
+    if config is not None:
+        return config, None
+    config = _read_config(source, head)
+    return config, (BOOTSTRAP_WARNING if config is not None else None)
 
 
 def _pr_files(source, pr) -> list:
@@ -1340,24 +1383,29 @@ def verify(source, head: str | None = None, repo: str | None = None, number: int
                              "re-run on the current head")
         return report
 
-    text, bootstrap = _config_text(source, base, head)
-    if bootstrap:
-        report.warnings.append(BOOTSTRAP_WARNING)
-    if text is None:
-        report.errors.append(f"no {CONFIG_PATH} at the base sha {base} or the head {head}")
-        return report
+    files = _pr_files(source, pr)
     try:
-        config = parse_config(text)
+        config, warning = _judging_config(source, base, head, files)
     except ConfigError as exc:
         report.errors.append(str(exc))
         report.config_error = True
         return report
+    if warning:
+        report.warnings.append(warning)
+    if config is None:
+        report.errors.append(f"no {CONFIG_PATH} at the base sha {base} or the head {head}")
+        return report
 
-    files = _pr_files(source, pr)
     too_many = _too_many_files(pr, files)
     if too_many:
         report.errors.append(too_many)
         return report
+    if _changes_config(files):
+        try:
+            if _read_config(source, head) is None:
+                report.errors.append(f"proposed {CONFIG_PATH} is invalid: no file at the head {head}")
+        except ConfigError as exc:
+            report.errors.append(f"proposed {CONFIG_PATH} is invalid: {exc.message}")
     labels = [lb.get("name", "") for lb in pr.get("labels") or [] if isinstance(lb, dict)]
     c = classify(config, files, pr.get("title") or "", labels)
     report.classification, report.effects = c, c.effects
@@ -1689,12 +1737,11 @@ def _load_classification(source):
     pr = source.pull()
     base = str(_field(pr, "base", "sha")).lower()
     head = str(_field(pr, "head", "sha")).lower()
-    text, bootstrap = _config_text(source, base, head)
-    notes = [BOOTSTRAP_WARNING] if bootstrap else []
-    if text is None:
-        raise GateError(f"no {CONFIG_PATH} at the base sha {base} or the head {head}")
-    config = parse_config(text)
     files = _pr_files(source, pr)
+    config, warning = _judging_config(source, base, head, files)
+    notes = [warning] if warning else []
+    if config is None:
+        raise GateError(f"no {CONFIG_PATH} at the base sha {base} or the head {head}")
     too_many = _too_many_files(pr, files)
     if too_many:
         raise GateError(too_many)
